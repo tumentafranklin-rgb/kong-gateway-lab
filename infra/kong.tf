@@ -15,4 +15,6 @@ resource "helm_release" "kong" {
 
   wait    = true
   timeout = 600
+
+  depends_on = [helm_release.monitoring]
 }

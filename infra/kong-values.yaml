@@ -17,3 +17,6 @@ proxy:
     enabled: false       # plain HTTP for the lab
 
 replicaCount: 2          # two gateway pods = no single point of failure
+
+serviceMonitor:
+  enabled: true
