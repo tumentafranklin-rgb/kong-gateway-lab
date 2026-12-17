@@ -1,0 +1,65 @@
+# Customer A: own namespace, API and gateway route
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: customer-b
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: customer-b
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: echo
+  template:
+    metadata:
+      labels:
+        app: echo
+    spec:
+      containers:
+        - name: echo
+          image: hashicorp/http-echo:1.0
+          args: ["-text=hello from customer-b", "-listen=:5678"]
+          ports:
+            - containerPort: 5678
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits:   { cpu: 100m, memory: 64Mi }
+          readinessProbe:
+            httpGet: { path: /, port: 5678 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+  namespace: customer-b
+spec:
+  selector:
+    app: echo
+  ports:
+    - port: 80
+      targetPort: 5678
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: echo
+  namespace: customer-b
+  annotations:
+    konghq.com/strip-path: "true"
+spec:
+  ingressClassName: kong
+  rules:
+    - http:
+        paths:
+          - path: /customer-b
+            pathType: Prefix
+            backend:
+              service:
+                name: echo
+                port:
+                  number: 80
