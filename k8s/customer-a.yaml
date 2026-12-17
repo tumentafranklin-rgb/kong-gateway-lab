@@ -51,6 +51,7 @@ metadata:
   namespace: customer-a
   annotations:
     konghq.com/strip-path: "true"
+    konghq.com/plugins: key-auth,rate-limit
 spec:
   ingressClassName: kong
   rules:

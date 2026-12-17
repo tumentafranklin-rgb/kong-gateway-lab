@@ -1,0 +1,41 @@
+# Customer A security: API keys + rate limiting
+
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: key-auth
+  namespace: customer-a
+plugin: key-auth
+---
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: rate-limit
+  namespace: customer-a
+plugin: rate-limiting
+config:
+  minute: 5
+  policy: local
+---
+# The API key (lab only - in production this comes from a secret manager like Vault)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: customer-a-app-key
+  namespace: customer-a
+  labels:
+    konghq.com/credential: key-auth
+stringData:
+  key: customer-a-demo-key
+---
+# The "consumer" = an app that is allowed to call the API
+apiVersion: configuration.konghq.com/v1
+kind: KongConsumer
+metadata:
+  name: customer-a-app
+  namespace: customer-a
+  annotations:
+    kubernetes.io/ingress.class: kong
+username: customer-a-app
+credentials:
+  - customer-a-app-key
