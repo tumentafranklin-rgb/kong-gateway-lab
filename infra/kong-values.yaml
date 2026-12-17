@@ -1,0 +1,19 @@
+# Kong Gateway settings (Helm chart values)
+
+ingressController:
+  enabled: true          # Kong Ingress Controller: turns Kubernetes resources into Kong config
+
+env:
+  database: "off"        # DB-less mode
+
+proxy:
+  type: NodePort
+  http:
+    enabled: true
+    servicePort: 80
+    containerPort: 8000
+    nodePort: 30080      # matches the port mapping in main.tf -> localhost:8000
+  tls:
+    enabled: false       # plain HTTP for the lab
+
+replicaCount: 2          # two gateway pods = no single point of failure
