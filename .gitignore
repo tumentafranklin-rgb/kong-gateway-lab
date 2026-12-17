@@ -2,3 +2,8 @@ tfplan
 *-config
 tools/onboard/onboard
 k8s/customers/
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+*-config
