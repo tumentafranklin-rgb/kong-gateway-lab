@@ -1,0 +1,63 @@
+# SLO: 99.9% of each customer's requests through Kong are not 5xx
+# Error budget = 0.1% (0.001)
+
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kong-gateway-slo
+  namespace: monitoring
+spec:
+  groups:
+    # --- Recording rules: pre-compute the error ratio over several windows ---
+    - name: kong-slo-recording
+      interval: 30s
+      rules:
+        - record: slo:kong_error_ratio:rate5m
+          expr: |
+            (sum by (exported_service) (rate(kong_http_requests_total{code=~"5..", exported_service!=""}[5m]))
+              or sum by (exported_service) (rate(kong_http_requests_total{exported_service!=""}[5m])) * 0)
+            / sum by (exported_service) (rate(kong_http_requests_total{exported_service!=""}[5m]))
+        - record: slo:kong_error_ratio:rate30m
+          expr: |
+            (sum by (exported_service) (rate(kong_http_requests_total{code=~"5..", exported_service!=""}[30m]))
+              or sum by (exported_service) (rate(kong_http_requests_total{exported_service!=""}[30m])) * 0)
+            / sum by (exported_service) (rate(kong_http_requests_total{exported_service!=""}[30m]))
+        - record: slo:kong_error_ratio:rate1h
+          expr: |
+            (sum by (exported_service) (rate(kong_http_requests_total{code=~"5..", exported_service!=""}[1h]))
+              or sum by (exported_service) (rate(kong_http_requests_total{exported_service!=""}[1h])) * 0)
+            / sum by (exported_service) (rate(kong_http_requests_total{exported_service!=""}[1h]))
+        - record: slo:kong_error_ratio:rate6h
+          expr: |
+            (sum by (exported_service) (rate(kong_http_requests_total{code=~"5..", exported_service!=""}[6h]))
+              or sum by (exported_service) (rate(kong_http_requests_total{exported_service!=""}[6h])) * 0)
+            / sum by (exported_service) (rate(kong_http_requests_total{exported_service!=""}[6h]))
+
+    # --- Alerts: multi-window, multi-burn-rate ---
+    - name: kong-slo-alerts
+      rules:
+        # Fast burn: 14.4x -> budget gone in ~2 days. Wake someone up.
+        - alert: KongErrorBudgetFastBurn
+          expr: |
+            slo:kong_error_ratio:rate1h > (14.4 * 0.001)
+            and
+            slo:kong_error_ratio:rate5m > (14.4 * 0.001)
+          for: 2m
+          labels:
+            severity: page
+          annotations:
+            summary: "{{ $labels.exported_service }} is burning its error budget fast"
+            description: "5xx ratio is {{ $value | humanizePercentage }} (1h). At this rate the 99.9% monthly budget is gone in about 2 days."
+
+        # Slow burn: 6x -> budget gone in ~5 days. Open a ticket.
+        - alert: KongErrorBudgetSlowBurn
+          expr: |
+            slo:kong_error_ratio:rate6h > (6 * 0.001)
+            and
+            slo:kong_error_ratio:rate30m > (6 * 0.001)
+          for: 15m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "{{ $labels.exported_service }} is slowly burning its error budget"
+            description: "5xx ratio is {{ $value | humanizePercentage }} (6h)."
